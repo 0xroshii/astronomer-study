@@ -1,23 +1,28 @@
 # Astronomer Study
 
-An empirical study of copying [@astronomer_zero](https://x.com/astronomer_zero)'s public X/Twitter trade posts from **May 2021 through December 16, 2026** (12,832 archived posts, 904 self-quote update chains, 355 extracted trade calls, 289 scored against OKX 15m BTC/ETH and Hyperliquid alt candles).
+An empirical audit of copying [@astronomer_zero](https://x.com/astronomer_zero)'s public X/Twitter trade posts from **May 2021 through December 16, 2026** (12,832 archived posts, 2,548 originals across 904 quote chains, 356 extracted trade records, 268 deduplicated unique campaigns, 212 scored against OKX 15m BTC/ETH and Hyperliquid alt candles).
+
+## Live Interactive Dashboard
+
+- **[Interactive Study Dashboard](https://0xroshii.github.io/astronomer-dashboard/)** ([repo](https://github.com/0xroshii/astronomer-dashboard)) — TradingView Lightweight Charts (Apache 2.0) candlestick explorer with every scored call, entry-to-post lag histogram, setup scorecard, and sweep/liquidity tests.
 
 ## Documents
 
 - **[astronomer-copy-trading-summary.md](./astronomer-copy-trading-summary.md)** — Executive summary answering whether copying his posts after publication has an executable edge.
-- **[astronomer-study.md](./astronomer-study.md)** — Full study with pipeline methodology, setup scorecard, trade shape, December 2026 update, playbook, and out-of-sample mechanical sweep & liquidity heatmap tests.
+- **[astronomer-study.md](./astronomer-study.md)** — Full v2 audit-hardened study with methodology, matched-pair stated vs. follower results, setup breakdown, trade shape, December 2026 update, and mechanical sweep & Hyperliquid liquidity heatmap tests.
 
-## Key Takeaway
+## Key Takeaway (Matched Stop-Bearing Campaigns, Zero-Lookahead Follower)
 
 | Metric | Stated-entry simulation | Post-time follower simulation |
 |---|---:|---:|
-| Average single-target return (calls with stop) | **+1.73R** (n=58) | **+0.19R** (n=60) |
-| Median planned TP1 risk:reward | **3.7R** (n=47) | **1.6R** (n=45) |
-| BTC long | +1.33R | +0.37R |
-| BTC short | +1.95R | -0.13R |
+| Unique campaigns avg single-TP return (matched n=37) | **+0.64R** (median −1.00R) | **+0.19R** (median −1.00R) |
+| Unique campaigns executed-only (matched n=34) | **+0.55R** | **+0.06R** |
+| Raw all-records sensitivity incl. recaps (matched n=53) | +1.82R (median +0.41R) | +0.28R (median +0.11R) |
+| Median planned TP1 risk:reward (unique, n=28) | **3.50R** | **2.21R** |
+| BTC long / BTC short (unique, n=27 / n=8 with stop) | +0.83R / +0.04R | +0.30R / +0.04R |
 
-For BTC, the median post appeared after price had already moved **0.71% in his favor**, and **41%** arrived more than **1%** in profit. The edge is in pre-marked entry execution at the level, not chasing posts after publication.
+Using the last completed 15m candle close strictly before publication (zero lookahead), the median unique executed BTC post arrived **+0.34%** in his favor (**31.4%** more than **1%** in profit; **+0.50%** median / **39.0%** >1% across all 205 raw records). Before reaction latency, fees, slippage, or funding, the available public-post evidence does not establish a reliable executable copying edge.
 
 ---
 
-*Research, not financial advice. No live trade authorization or recommendation is implied.*
+*Research from public statements, not an exchange-verified ledger and not financial advice. No live trade authorization or recommendation is implied.*

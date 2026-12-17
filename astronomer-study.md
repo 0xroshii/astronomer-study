@@ -1,147 +1,112 @@
-# Astronomer Study — How @astronomer_zero Trades, Scored
+# Astronomer Study — Empirical Audit of @astronomer_zero's Public Posts
 
 > Created: 2026-12-04
 > Updated: 2026-12-16
-> Status: v1.1 (text + chart extraction, candle-scored through 2026-12-17 05:14 UTC)
-> Scope: every original post and self-quote update chain he posted 2021-05 → 2026-12-16, scored on BTC, ETH and HL alts
+> Status: v2 (audit-hardened: campaign-deduplicated, zero-lookahead follower, enforced BE ladder, pre-resolution MAE)
+> Scope: every original post and quote chain archived 2021-05-08 → 2026-12-17 03:54 UTC, scored on BTC, ETH, and Hyperliquid alts
 
-## Context
+## Context & pipeline
 
-Goal: learn how Astronomer trades from his own posts, not from vibes. Analysis pipeline:
+Goal: evaluate what can and cannot be learned empirically from `@astronomer_zero`'s public X/Twitter trade posts.
 
-1. `x_backfill.py` pulled 12,832 tweets (TwitterAPI.io, ~$1.92; +388 new posts since the Dec 4 v1 cut) to `data/x-archive/tweets.jsonl`.
-2. `x_chains.py` → 2,548 originals grouped into 904 **self-quote chains** (+31 new chains and 4 updated campaigns since Dec 4). He updates a trade by quoting his own earlier post, so a chain holds the trade's entry, partials, stop moves and close.
-3. `x_extract.py` (headless Claude, no tools) → 355 calls (+17 since Dec 4): entry zone, stop, targets, events, setup tags and thesis.
-4. `x_charts.py` (headless Claude, Read-only on downloaded charts). For the 292 calls missing a stop or target, it reads the levels drawn on the chart and keeps only position-tool boxes or labelled lines: 197 had them, adding 40 stops and 102 target sets.
-5. `x_candles.py` (OKX 15m BTC/ETH since 2021-05 through 2026-12-17 05:00 UTC) + `x_candles_hl.py` (Hyperliquid 1h/4h for alts, with OKX 4h SOL preserved back to 2024-08 so Hyperliquid's rolling 5,000-bar window does not drop historical calls).
-6. `x_score.py` scores each call: fill, then a 30-day walk. When stop and target print in the same candle, the stop counts first. Outputs: single-TP R, a thirds ladder with breakeven after TP1, MFE/MAE, and a check of his stated exits against candles. `--follower` re-scores executed calls from the **price at post time**.
+1. `x_backfill.py` archived **12,832** tweets (TwitterAPI.io) to local `tweets.jsonl`.
+2. `x_chains.py` grouped **2,548** original posts into **904** chains (**201** multi-post self-quote update threads and 703 singletons).
+3. `x_extract.py` extracted **356** trade records (entry zone, opening stop, targets, update events, setup tags, and thesis). All call and event timestamps are synchronized directly against raw `tweets.jsonl` timestamps.
+4. `x_charts.py` inspected opening chart images across **286** unique chart keys (192 kept as position tools or labelled lines), applying **32** stops, **27** target sets, and **38** entries to calls that lacked them in text. Cross-asset chart mismatches and post-entry lookahead charts (such as boxes drawn only on later TP1 updates) are excluded.
+5. `x_candles.py` (OKX 15m BTC/ETH, 2021-05 → 2026-12-17 05:00 UTC) + `x_candles_hl.py` (Hyperliquid 4h/1h alt candles, preserving pre-cutoff SOL 4h history).
+6. `x_score.py` (v2):
+   - **Campaign deduplication:** Unquoted update/recap posts referencing an active campaign inflate both stated returns and lag tails. Primary results deduplicate **88** campaign recaps using a lag-independent rule (same asset, direction, and entry within 0.35% inside 60 days — 1.0% for repeated plans — plus verified retrospective recaps), leaving **268 unique campaigns** (**212** scored, 19 unfilled, 17 missing entry, 10 unscored assets, 9 before candle history, 1 pending Dec 40k plan). Raw all-records sensitivity (`356` records, `290` scored) is reported alongside.
+   - **Zero-lookahead follower fill:** Executed follower entries use the close of the **last completed 15m candle strictly before publication** (no future candle close). Plan fills clamp inside the triggering candle's actual `[low, high]` range and begin walking on the following candle.
+   - **Single-TP & enforced-BE thirds ladder:** 30-day walk, stop-first on same-candle ties. The thirds ladder takes 1/3 at TP1/TP2/TP3 (reusing the final target when fewer than three are stated) and enforces a breakeven stop on every candle strictly after TP1.
+   - **Pre-resolution MFE/MAE:** Measured up to the first resolution event (TP1, stop, or 30-day horizon end), not across subsequent noise after TP1.
+   - **Completed-candle exit check:** Stated exit prices are verified strictly against completed candles before each exit post (no extra future bar), reporting both exact candle-range intersection and ±0.2% cross-exchange tolerance.
 
-Outputs: `data/x-archive/scorecard.txt`, `scorecard_follower.txt`, `scored*.jsonl`.
+## Headline findings (matched stop-bearing samples)
 
-## Headline findings
+Every stated-vs-follower R comparison below evaluates the **exact same set of stop-bearing calls** in both modes (zero unpaired sample drift).
 
-| | From his stated entry | From post-time price (follower) |
+| Metric | Stated-entry simulation | Post-time follower simulation |
 |---|---|---|
-| Avg single-TP R, calls with a stop (n=58 / 60) | **+1.73R** | **+0.19R** |
-| Avg thirds-ladder R, BE after TP1 | **+2.07R** | **+0.06R** |
-| Median planned TP1 R:R (n=47 / 45) | **3.7R** | **1.6R** |
-| BTC long (n=178) | +1.33R | +0.37R |
-| BTC short (n=81) | +1.95R | −0.13R |
-| Median MAE before resolution | −4.9% | −6.3% |
+| **Primary unique campaigns:** avg single-TP R (matched n=37) | **+0.64R** (median −1.00R) | **+0.19R** (median −1.00R) |
+| Primary unique campaigns: avg thirds-ladder R (n=37) | **+0.64R** | **+0.19R** |
+| Primary executed calls only (matched n=34) | **+0.55R** | **+0.06R** (ladder +0.05R) |
+| Median planned TP1 R:R (unique, matched n=28) | **3.50R** (IQR 1.92–5.75R) | **2.21R** (IQR 1.08–3.55R) |
+| BTC long (unique scored=131, stop n=27) | +0.83R (median +0.29R) | +0.30R (median +0.12R) |
+| BTC short (unique scored=57, stop n=8) | +0.04R (median −1.00R) | +0.04R (median −1.00R) |
+| Pre-resolution median MAE (all 212 unique scored) | −3.80% | −4.82% |
+| *Raw all-records sensitivity (matched n=53)* | *+1.82R (median +0.41R)* | *+0.28R (median +0.11R)* |
 
-- **The edge is in his entries, and you can't copy his posts.** He posts most trades after he's in. Across 205 executed BTC calls with stated entries, the median post arrives with price already **0.71%** his way, and **41%** arrive more than **1%** in profit. Copying the post nets about **+0.19R** single-target (**+0.06R** on the thirds ladder) before fees, slippage, or latency.
-- **He reports honestly but selectively.** 137/149 (92%) of his stated exit prices really traded. Stated outcomes are still heavily skewed toward winners (92% stated-entry win rate across 98 calls with stated exits; 207 partials vs 17 "stopped" events), though in December he explicitly logged early loss exits on his Dec 4 H2/H12 longs and Dec 6 short III.
-- **Advance plans are weak.** 26 plans that filled averaged −0.45R (only 4 had a stop), and 30 calls never reached their entry (up from 26, largely his recurring 40k spot-buy plans). His value is execution at the level, not forecasting.
-- **Alts:** typical adverse move −27.5% before working out (n=13). His alt calls are not the edge.
-- **By year (follower R):** 2024 −0.59 (n=62, 14 with stop), 2025 +0.37 (n=72, 12 with stop), 2026 +0.48 (n=151, 32 with stop).
+- **Entry-to-post lag:** Across **137** unique executed BTC calls with stated entries, the last completed 15m close before publication was a median **+0.34%** in his favor (**84.7%** >0%, **31.4%** >1% in profit; mean **+1.48%**). Across all **205** raw records (including campaign recaps), median lag is **+0.50%** (**39.0%** >1%).
+- **Exit-price verification & stated outcomes:** On unique campaigns, **76/105** stated exit prices fell inside exact completed candle ranges prior to the exit post (**85/105** within ±0.2%; raw: **107/148** exact / **121/148** ±0.2%). Across 212 unique scored campaigns, extracted `outcome_stated` labels are **73 wins, 18 losses, 16 breakeven, 81 open, and 24 unknown**. Update events skew heavily toward partial profits (**161** partials vs. **13** stopped events), so we do not infer a win rate from partial exit text.
+- **Advance plans:** **23** unique plans filled (only **3** carried a usable opening stop: avg +1.74R, median +0.29R — far too small to draw strong conclusions), while **19** expired unfilled and **1** recent December 40k spot plan remains pending inside its 14-day window.
+- **Alts:** 12 unique scored alt longs had a median pre-resolution MAE of **−8.8%** (stated) / **−10.0%** (follower), with only **1** stop-bearing call (−1.00R).
+- **By year (unique follower single-TP R):** 2024 **−0.51R** (scored 55, stop n=10), 2025 **+0.28R** (scored 52, stop n=9), 2026 **+0.58R** (scored 101, stop n=17).
 
-## December 4–16, 2026 update (what changed)
+## December 4–16, 2026 update
 
-Between Dec 4 and Dec 16, he posted 388 tweets (112 originals, 31 new chains, plus 12 new posts on his Plan 2.0 chain and a 56-post live execution chain), yielding **17 new calls** (13 newly scored BTC calls: 11 executed, 1 filled plan, 1 alert; plus 4 unfilled 40k spot plans).
+Between December 4 and December 16, 388 additional tweets were archived (112 originals, 31 new chains, plus updates to 4 existing chains), adding **18** new extracted records (including the Dec 6 losing Short III at `$43,867`, exited early at `$44,542` on `2129515618848416141`). After deduplicating the Dec 10 Plan 2.0 update (which referenced the Dec 9 short opened the day before) and repeated `$40k` spot-buy mentions, **10** unique executed BTC calls entered the Dec 4–16 lag sample (median **+0.16%** prior-close lag).
 
-- **Campaign arc:** After cutting his Dec 4 longs early near 50k, he ran a short-only campaign through Dec 14 (44.8k, 44k, 46k/48k, 47.7k, and 50.8k targeting 44k), with one countertrend bounce long at 46.5k on Dec 11. Once BTC broke sub-44k on Dec 15, he closed shorts and flipped long-only (`44.3k`, `44k` VI.2, `42.7k` VI.3), leaving `40k` open as his final spot-buy plan.
-- **Why R:R shifted:** Zero of the 17 new calls carried an explicit stop in text; only 2 carried drawn position-tool stops on the opening chart (Dec 7 47.7k short: **+1.02R** stated / **+0.92R** follower; Dec 11 46.5k long: **+1.53R** stated / **+0.62R** follower). Because December skewed toward faster H2 scalps with closer TP1s rather than wide HTF swing boxes, his **median planned TP1 R:R compressed from 4.1R → 3.7R** (stated) and **1.6R** (follower), while BTC short follower R improved from **−0.22R → −0.13R** and 2026 follower R ticked up from **+0.45R → +0.48R**.
-- **Shorter lag, same asymmetry:** The Dec 4–16 executed BTC subset (n=11) had a smaller median post lag (**0.49%** favorable vs 0.71% overall), yet the two biggest swing shorts (50.8k / 50.4k) still posted **+3.7% to +6.3%** already in profit. Several Dec 15–17 longs have less than 48 hours of candle history elapsed inside the 30-day scoring window.
+- **Campaign arc:** After exiting his Dec 4 longs early near `$50k`, he ran a short sequence from Dec 4–14 (`$44.8k`, `$44k`, `$43.87k` Short III early loss, `$46k`/`$48k`, `$47.7k`, and `$48.7k` starter short with `$50.8k` higher limit into `$45k`/`$44k`), alongside a Dec 11 `$46.5k` countertrend bounce long. Once BTC broke sub-`$44k` on Dec 15, he closed remaining shorts and flipped long (`$44.3k`, `$44k` VI.2, `$42.7k` VI.3), leaving `$40k` pending as a spot-buy plan.
+- **Opening stop visibility:** None of the new December calls stated a numeric stop in the opening post text (a follow-up on Dec 16 23:45 noted a 1–2% hard SL on the `$42.7k` long), and visual inspection confirmed that the two chart position boxes from Dec 7 and Dec 11 belonged respectively to an earlier Short B (`$48.3k`) and a post-TP1 update (`00:10 UTC`), so neither is credited as an opening stop. Several Dec 15–17 longs are still inside their 30-day scoring window.
 
-## Setup scorecard (follower view, ranked)
+## Setup breakdown (unique campaigns, follower view)
 
-| Setup tag | n | TP1 first | Stop first | Avg R | Read |
-|---|---|---|---|---|---|
-| sentiment_contrarian | 78 | 46% | 6% | +0.56 | **core edge** |
-| liquidity_sweep | 91 | 55% | 8% | +0.52 | **core edge** |
-| cycle_macro | 51 | 31% | 4% | +0.45 | works, slow |
-| funding_oi | 32 | 41% | 12% | +0.36 | ok |
-| htf_level | 182 | 40% | 8% | +0.28 | his bread and butter |
-| range_high_low | 108 | 52% | 11% | +0.25 | ok |
-| range_deviation | 31 | 29% | 19% | −0.20 | weak |
-| market_structure | 39 | 46% | 15% | −0.77 | **avoid** |
-| divergence | 19 | 21% | 11% | −1.00 | **avoid** (n tiny) |
+Sample sizes in the **R sample (with stop)** column are very small (2–23 trades) and tags overlap across calls. Treat these figures as descriptive summaries rather than validated setup edges.
 
-Only 60 calls carry a usable stop in the follower view (58 in stated-entry view), so R values are small samples. Use them as a ranking, not a promise. "TP1 first" counts all scored calls.
+| Setup tag | Scored | With stop (R n) | TP1 first | Stop first | Avg single-TP R | Median R | Pre-res MAE |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| sentiment_contrarian | 62 | 11 | 42% | 6% | +0.93R | +0.29R | −3.95% |
+| funding_oi | 30 | 8 | 40% | 10% | +0.48R | +0.54R | −4.79% |
+| cycle_macro | 34 | 8 | 26% | 6% | +0.43R | +0.20R | −5.53% |
+| htf_level | 122 | 23 | 39% | 9% | +0.38R | −0.29R | −4.87% |
+| range_high_low | 82 | 16 | 48% | 11% | +0.30R | −1.00R | −4.09% |
+| liquidity_sweep | 71 | 13 | 52% | 10% | +0.18R | −1.00R | −3.08% |
+| range_deviation | 23 | 6 | 26% | 22% | −0.34R | −1.00R | −7.65% |
+| market_structure | 32 | 6 | 41% | 16% | −0.72R | −1.00R | −4.84% |
+| divergence | 16 | 2 | 19% | 12% | −1.00R | −1.00R | −13.12% |
 
-## His trade shape
+## Observed trade shape (unique campaigns)
 
-- **Stop:** median **2.9%** from stated entry (IQR 1.4–5.1%, n=58); from follower post-time entry, median **4.4%** (IQR 2.6–8.5%, n=60).
-- **First target (planned R:R):** median **3.7R** from stated entry (IQR 2.0–6.1R, mean 4.2R, n=47; down from 4.1R as December's H2 scalps used tighter TP1s). From the **follower's** post-time price, median planned TP1 R:R drops to **1.6R** (IQR 0.6–2.4R, mean 1.9R, n=45).
-- **Scales out early and often:** first partial median **39%** (most often 50% or 30%; all partials median 30%). **207** partials vs **102** full closes.
-- **Low leverage:** where he states it, median **1.0x** (0.95x, IQR 0.5–1.2x, n=22). This matches Flood's "leverage is the enemy."
-- **Timeframe:** mostly HTF/swing, then hourly, H2, and H6.
-- **Typical thesis (late 2026):** fade the trap pump into a confluence zone (round number, prior bias level, poor highs), with resting liquidity on the other side as the magnet. Hold the macro short until the liquidity target clears (e.g. 44k in Dec 2026), then flip long and scale into spot at deeper HTF levels (40k).
+All quartiles use inclusive linear interpolation.
 
-## Astronomer playbook (what to copy)
+- **Stop distance (n=37):** median **2.86%** from stated entry (IQR 1.66–6.15%); **3.77%** from prior-close follower entry (IQR 2.14–7.80%).
+- **First target (planned R:R, n=28):** median **3.50R** from stated entry (IQR 1.92–5.75R); **2.21R** from prior-close follower entry (IQR 1.08–3.55R).
+- **Scaling out:** where the first partial size is stated (`n=66`), median **40%** (IQR 30–50%). Overall update events: **161** partials, **83** closes, **13** stopped events.
+- **Leverage:** where explicitly stated (`n=13` unique campaigns; `n=22` raw), median **1.00x** (IQR 0.54–1.20x; raw median **0.95x**).
+- **Important distinction:** Moving stops to breakeven after TP1 is a *modeled* management rule used for our standardized ladder simulation, not a universal rule claimed by Astronomer (in fact, he has explicitly criticized moving stops to breakeven prematurely in public posts).
 
-1. **Pre-mark the levels, don't chase the post.** Mark HTF levels, range highs and lows, and poor highs/lows where liquidity rests, before price gets there.
-2. **Wait for the sweep.** Enter on a run through the level that fails back inside, ideally with crowd sentiment the other way. Use **limit orders** resting at the level.
-3. **Tight stop beyond the sweep wick** (~1.5–3%), first target ≥2R at the next liquidity pool.
-4. **Take 30–50% at TP1** and move the stop to breakeven. Ladder the rest to TP2 and TP3 (our standing SL + TP1/TP2/TP3 rule).
-5. **Low leverage**, so the stop is a plan rather than a liquidation.
-6. **Skip** market-structure-only and divergence-only setups, and alt calls.
+## Agent test 1: mechanical liquidity-sweep holdout backtest (refreshed 2026-12-16)
 
-## Agent test 1: mechanical sweep detector (refreshed 2026-12-16), failed
+`sweep_bt.py` tests a mechanical 1h sweep-and-reclaim detector on OKX BTC 15m candles (previous day/week/month highs/lows and confirmed daily pivots, stop past wick + buffer, thirds ladder with BE after TP1, 0.06% round-trip fees). To prevent boundary leakage, training trades are strictly restricted to trades whose **exit** occurred before `2025-01-01`; holdout covers `2025-01-01 → 2026-12-16`.
 
-`sweep_bt.py` (layers 1–3 of the "trade like him" agent):
-- **Levels:** previous day, week and month high/low, plus confirmed daily pivots.
-- **Signal:** a 1h sweep through a level that closes back across it.
-- **Trade:** close or retest entry, stop past the wick, TP ladder at thirds with breakeven after TP1, fees included.
-- **Data:** BTC 15m. Train 2021-05 → 2024-12, test 2025-01 → 2026-12-16. Output in `data/x-archive/sweep/`.
+**Result: no out-of-sample edge.**
+- Of **792** configs with ≥40 completed training trades, **109** (14%) were positive in training and **86** (11%) in holdout.
+- Mean config lost in both periods: **−0.12R** train, **−0.15R** holdout (train/test correlation **r = 0.31**).
+- Best training config (`wm`, d=0.0005, rec=3, close, buf=0.001, tp1=3.0R, maxrisk=0.03): **+0.206R** train (`n=159`), **−0.068R** holdout (`n=97`), versus **−0.101R** across 1,940 matched random-entry trades (26% of individual random trades > 0).
+- **Level proximity across 188 unique BTC entries (0.2% band):**
+  - Against **unconsumed live detector levels** (retiring levels once crossed by completed 15m bars): **2%** vs **3%** chance (week/month), **1%** vs **3%** (pivots), **6%** vs **14%** (all levels).
+  - Against **all historical 180-day levels** (including already-crossed levels): **31%** vs **27%** (week/month), **22%** vs **21%** (pivots), **69%** vs **68%** (all levels).
 
-**Result: no edge.**
-- **Few configs win.** Of 792 configs with enough trades, 14% are positive in train (111) and 11% in test (86, down from 13% on Dec 4).
-- **Mean config loses.** −0.11R in train, −0.15R in test. The train/test correlation is only 0.29.
-- **Best train config fails out of sample.** +0.21R in train, −0.07R in test, vs −0.10R for random entries with the same stop and targets (only 25% of random baseline draws > 0).
-- **His entries aren't on these levels more than chance.** Across 259 BTC entries, within 0.2% of a level: 31% vs 29% chance (week/month levels), 22% vs 24% (pivots), 69% vs 69% (all levels).
+**Read:** A simple prior-high/low/pivot sweep rule does not replicate his level selection or produce a positive holdout return.
 
-**Read:** Astronomer's levels are not simple previous-period highs/lows or pivots. The edge he shows lives in level *selection* plus context (sentiment, funding, his liquidity read), which this detector doesn't see. Don't build the 4h Claude planner on top of this detector.
+## Agent test 2: Hyperliquid liquidation & stop heatmap check (refreshed 2026-12-16)
 
-**Next test, if any:** learn his levels from his own entries. For each of his 259 BTC entries, compare features against nearby random prices:
-- round numbers
-- multi-week range extremes
-- prior ATH or breakout levels
-- equal highs/lows ("poor highs")
-- funding and OI state
+Evaluates **25** deduplicated executed BTC entries (2026-09-20 → 2026-12-16, within 12% of market price) against hourly Hyperliquid liquidation + resting-stop heatmaps from strictly completed hours **before** the post hour (`k ≥ 1h`, eliminating post-hour lookahead). Fuel is ranked as a percentile against all same-side levels in range (50p = random chance).
 
-Build a detector only from features that separate his entries from chance.
-
-## Agent test 2: his entries vs liquidity heatmaps (refreshed 2026-12-16), no edge
-
-`liq_test.py` in the dashboard (results in `data/x-archive/liqtest/results.json`, **Liquidity test** tab):
-- **Data:** Hyperdash hourly liquidation + resting-stop heatmaps for Hyperliquid BTC. The Hobby plan has 90 days of history, giving 35 BTC entries from 2026-09-20 → 12-16 (up from 29 on Dec 5; same level reposted within a week counted once; far-off cycle/DCA levels >12% away skipped).
-- **No hindsight:** the map is from the last hour *before* price reached his level (walked back ≤72h from the post), so a cluster he swept is still on it.
-- **Fuel** = what price ran through to reach him: short liqs + buy stops for a level above price, long liqs + sell stops below.
-- **Score:** his level's fuel (±0.5% "at level", and the 1% before it, "run-in") ranked against every level on that side at a similar distance. 50 = chance.
-
-| Group | n | At level | Run-in | Top-20% hits |
-|---|---|---|---|---|
-| All | 35 | 49p | 46p | 6 (7.0 by chance, p=0.73) |
-| Longs | 19 | 55p | 51p | 5 |
-| Shorts | 16 | 43p | 42p | 1 |
-| Tagged liquidity_sweep | 18 | 49p | 47p | 3 |
-| Breakouts / breakdowns | 9 | 40p | 35p | 1 |
-
-**Read:**
-- His entries are not placed on Hyperliquid liquidation or stop clusters more than random levels at the same distance.
-- His "liquidity sweep" calls don't sit on liquidity, at least not liquidity visible on HL.
-
-**One thread worth watching:** his Dec 15 sub-44k flip long (44.15k) joined his late-Nov/Dec bottom longs (58.7k, 58.9k, 52k, 51.7k) on an **88p at-level / 94p run-in** long-liq cluster. Across the 35-entry sample, entries on a top-20% cluster (at-level or run-in) went **TP1-first 5/9 (56%) with 0 stops**, vs **6/23 (26%) TP1-first and 2 stops** otherwise. The sample is still small (n=9), so re-check as more calls come in.
+| Group | n | At level (±0.5%) | Run-in (1% prior) | Top-20% hits |
+|---|---:|---:|---:|---:|
+| All executed entries | 25 | 47p | 43p | 4 (5.0 by chance, p=0.77) |
+| Longs | 13 | 56p | 48p | 3 |
+| Shorts | 12 | 37p | 39p | 1 |
+| Tagged `liquidity_sweep` | 14 | 42p | 42p | 1 |
+| Fades (reversals) | 17 | 51p | 47p | 3 |
+| Breakouts / breakdowns | 8 | 38p | 35p | 1 |
 
 **Caveats:**
-- HL is one venue. He may read aggregated (Binance/Bybit) heatmaps that this can't see.
-- 35 entries is still a small sample.
+- Hyperliquid is a single venue; aggregated Binance/Bybit liquidation maps are not visible here, and `n=25` is a small sample.
+- Conditional outcome comparisons between top-20% cluster entries and other entries are intentionally omitted because most top-cluster calls lacked stops, making stop-out rates non-comparable.
+- A separate coarser check on daily Bybit exchange-wide liquidation totals (2026-12-05, n=35) found no statistically significant signal when restricted to prior-day liquidations without same-day lookahead (4/35 in the top 20%, p=0.94). Note that historical September short examples from that check were manually exited by Astronomer before their simulated stops were reached and are not cited as actual stop-outs.
 
-Together with test 1, his level selection isn't captured by simple levels *or* by HL liquidity. Copying his entries mechanically still has no basis.
-
-## Agent test 2b: Bybit check (2026-12-05)
-
-He trades on Bybit, so the Hyperliquid heatmap test could miss what he reads. Bybit's API is geo-blocked here, and CoinGlass via MCP only gives daily per-exchange liquidation totals (no heatmap). So this test asks a coarser question: does he take longs after big Bybit long flushes, and shorts after big short squeezes?
-
-- Counting the same day plus the day before: mean 64p, 11/35 in the top 20% (7 expected), p=0.07. This looks like a hint, but the same day includes liquidations that happened after his post.
-- Counting only the prior day, with no lookahead: mean 55p, 4/35 in the top 20% (7 expected), p=0.94. **No edge.**
-- Read: he posts during big flush days (12-03/12-04 longs, 09-18/09-21 shorts), but he isn't positioned ahead of them. His 09-18 and 09-21 shorts went into Bybit short squeezes and both got stopped.
-- A real Bybit heatmap test would need CoinGlass's liquidation heatmap. That is a model estimate on a paid tier, with no tool for it yet.
-
-## Next
-
-- Live feed: watch his new posts and alert through hl-watcher when a new call matches a strong setup, tagged with that setup's record. Alerts are for awareness only, since the edge is the level, not the post.
-- Re-run monthly: `x_backfill.py` → `x_chains.py` → `x_extract.py` → `x_charts.py` → `x_score.py` (all resumable).
+---
 
 Summary: [astronomer-copy-trading-summary.md](./astronomer-copy-trading-summary.md)
